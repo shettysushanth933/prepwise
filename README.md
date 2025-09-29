@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PrepWise — AI-Powered Mock Interviews
 
-## Getting Started
+PrepWise is a Next.js 15 app that lets users practice mock interviews via real-time voice calls and receive automated, structured feedback. It uses Vapi for voice, Google AI (Gemini) for question generation and feedback analysis, and Firebase for auth and data storage.
 
-First, run the development server:
+## Tech Stack
+- Next.js 15 (App Router) + React 19
+- TypeScript, Tailwind CSS v4, Sonner
+- Vapi Web SDK for voice calls
+- Google AI SDK (Gemini) via `ai` + `@ai-sdk/google`
+- Firebase Admin (server) + Firebase Web SDK (client)
+
+## Features
+- Email/password auth with Firebase
+- Generate interview questions with Gemini
+- Conduct voice interviews via Vapi
+- Auto-generate structured feedback with Gemini
+- Dashboard with your interviews and latest interviews
+
+## Prerequisites
+- Node.js 18+ and npm
+- Firebase project with Admin credentials
+- Google Generative AI API key (Gemini)
+- Vapi account with a Web Token and an optional Workflow ID
+
+## Environment Variables
+Create a `.env.local` file in the project root with the following variables.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Firebase Admin (server-side)
+FIREBASE_PROJECT_ID=your_firebase_project_id
+FIREBASE_CLIENT_EMAIL=your_firebase_admin_client_email
+# Use escaped newlines (\\n) for multiline private keys
+FIREBASE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\nABC...\n-----END PRIVATE KEY-----\n
+# Google AI (Gemini) used by `ai` + `@ai-sdk/google`
+GOOGLE_GENERATIVE_AI_API_KEY=your_gemini_api_key
+
+# Vapi Web SDK
+NEXT_PUBLIC_VAPI_WEB_TOKEN=your_vapi_web_token
+# For the "generate" flow (optional if you won’t use workflow-based generation)
+NEXT_PUBLIC_VAPI_WORKFLOW_ID=your_vapi_workflow_id
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Firebase Client SDK config is already embedded in `firebase/client.ts`. For production, you may externalize it if desired.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Install & Run
+```bash
+# Install deps
+npm install
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Dev server
+npm run dev
+# Build & start
+npm run build && npm start
+```
 
-## Learn More
+App runs at `http://localhost:3000`.
 
-To learn more about Next.js, take a look at the following resources:
+## How It Works
+- Auth: `components/AuthForm.tsx` calls Firebase Web Auth, server session is set via `lib/actions/auth.action.ts`.
+- Generate questions: `app/api/vapi/generate/route.ts` prompts Gemini and stores an `interviews` document in Firestore.
+- Take interview: `components/Agent.tsx` starts a Vapi call (either workflow for generation or `interviewer` assistant for taking an interview).
+- Feedback: After call ends, transcripts are sent to `createFeedback` in `lib/actions/general.action.ts`, which uses Gemini to generate structured feedback and saves it in Firestore.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Important Files
+- App layouts and pages: `app/`
+- Components: `components/`
+- Server actions: `lib/actions/`
+- Firebase admin/client: `firebase/`
+- Vapi SDK init: `lib/vapi.sdk.ts`
+- Constants (interviewer config, zod schema, mappings): `constants/index.ts`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Firestore Collections
+- `users/{uid}`: `{ name, email }`
+- `interviews/{id}`: `{ role, type, level, techstack, questions, userId, finalized, coverImage, createdAt }`
+- `feedback/{id}`: `{ interviewId, userId, totalScore, categoryScores[], strengths[], areasForImprovement[], finalAssessment, createdAt }`
 
-## Deploy on Vercel
+## Notes & Gotchas
+- `next.config.ts` ignores TypeScript and ESLint errors during builds.
+- Ensure Firestore indexes for queries in `lib/actions/general.action.ts` (e.g., `orderBy(createdAt)` with `where` filters).
+- `FIREBASE_PRIVATE_KEY` must retain line breaks as escaped `\n` in `.env.local`.
+- The feedback schema in `constants/index.ts` defines literal category names—keep prompt output consistent.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## License
+MIT
